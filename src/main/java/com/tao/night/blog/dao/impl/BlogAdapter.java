@@ -50,19 +50,16 @@ public class BlogAdapter {
         if (StringUtils.isNotBlank(blogDO.getContextImg())) {
             updateWrapper.set("contextImg", blogDO.getContextImg());
         }
-        if (blogDO.getType() != 0) {
+        if (blogDO.getType() != null && blogDO.getType() != 0) {
             updateWrapper.set("type", blogDO.getType());
-        }
-        if (blogDO.getBlogType() != null) {
-            updateWrapper.set("blogType", blogDO.getBlogType());
         }
         if (blogDO.getCreateTime() != null) {
             updateWrapper.set("createTime", blogDO.getCreateTime());
         }
-        if (blogDO.getViewCount() != 0) {
+        if (blogDO.getViewCount() != null && blogDO.getViewCount() != 0) {
             updateWrapper.set("viewCount", blogDO.getViewCount());
         }
-        if (blogDO.getCommentCount() != 0) {
+        if (blogDO.getCommentCount() != null && blogDO.getCommentCount() != 0) {
             updateWrapper.set("commentCount", blogDO.getCommentCount());
         }
         return blogDAO.update(blogDO, updateWrapper);

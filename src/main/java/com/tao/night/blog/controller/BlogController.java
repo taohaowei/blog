@@ -15,9 +15,9 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.File;
 import java.io.IOException;
-import java.text.ParseException;
 import java.text.SimpleDateFormat;
-import java.util.Date;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 
 /**
@@ -26,8 +26,8 @@ import java.util.List;
 @Controller
 public class BlogController {
 
-    private static final long MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
-    private static final SimpleDateFormat DATE_FORMAT = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
+    private static final long MAX_FILE_SIZE = 5 * 1024 * 1024;
+    private static final LocalDate OLD_BLOG_THRESHOLD = LocalDate.of(2017, 7, 3);
 
     @Autowired
     private BlogService blogService;
@@ -133,20 +133,16 @@ public class BlogController {
             BlogDO preBlogDO = blogService.findNextBlogById(blogId + 1);
             BlogDO nextBlogDO = blogService.findNextBlogById(blogId - 1);
 
-            // 判断是否为旧博客
-            Date thresholdDate = new SimpleDateFormat("yyyy-MM-dd").parse("2017-07-03");
-            boolean isOldBlog = blogDOById.getCreateTime().before(thresholdDate);
+            LocalDate blogDate = blogDOById.getCreateTime().toInstant()
+                    .atZone(ZoneId.systemDefault()).toLocalDate();
+            boolean isOldBlog = blogDate.isBefore(OLD_BLOG_THRESHOLD);
 
             model.addAttribute("isOldBlog", isOldBlog);
-            model.addAttribute("dateFormat", DATE_FORMAT);
+            model.addAttribute("dateFormat", new SimpleDateFormat("yyyy-MM-dd HH:mm:ss"));
             model.addAttribute("preBlogDO", preBlogDO);
             model.addAttribute("blogDO", blogDOById);
             model.addAttribute("nextBlogDO", nextBlogDO);
             return "single";
-        } catch (ParseException e) {
-            e.printStackTrace();
-            model.addAttribute("message", "日期解析失败");
-            return "errorPage";
         } catch (Exception e) {
             e.printStackTrace();
             model.addAttribute("message", "加载博客失败");
@@ -180,7 +176,7 @@ public class BlogController {
         // 查询博客列表
         List<BlogDO> blogDOList = blogService.findAllBlog(pageVO.getBegin(), pageVO.getPageSize());
 
-        model.addAttribute("dateFormat", DATE_FORMAT);
+        model.addAttribute("dateFormat", new SimpleDateFormat("yyyy-MM-dd HH:mm:ss"));
         model.addAttribute("pageVO", pageVO);
         model.addAttribute("blogDOList", blogDOList);
 

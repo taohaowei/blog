@@ -1,52 +1,18 @@
 package com.tao.night.blog.controller.vo;
 
-import lombok.Data;
-
 /**
  * Created by Taohaowei on 2017/7/28.
  * 控制页码VO
  */
-@Data
 public class PageVO {
-    /**
-     * 当前页
-     */
+
+    private static final int DEFAULT_PAGE_WINDOW = 9;
+    private static final int PAGE_WINDOW_OFFSET = 4;
+
     private int nowPage = 1;
-
-    /**
-     * 总数量
-     */
     private int listSize;
-
-    /**
-     * 总页码
-     */
     private int pageCount;
-
-    /**
-     * 每页显示数目
-     */
     private int pageSize;
-
-    /**
-     * 项目循环开始索引
-     */
-    private int begin;
-
-    /**
-     * 项目循环结束索引
-     */
-    private int end;
-
-    /**
-     * 页码开始索引
-     */
-    private int beginPage;
-
-    /**
-     * 页码结束索引
-     */
-    private int endPage;
 
     public PageVO() {
     }
@@ -57,31 +23,24 @@ public class PageVO {
         setPageSize(pageSize);
     }
 
-    /**
-     * 重新根据每页显示项目数量和项目总数量计算  页面总数
-     */
-    private void reCaculate() {
-        setPageCount(getListSize() / getPageSize());
-        if (getListSize() % getPageSize() != 0)
-            setPageCount(getPageCount() + 1);
+    private void recalculate() {
+        this.pageCount = (listSize + pageSize - 1) / pageSize;
     }
-
 
     public int getNowPage() {
         return nowPage;
     }
 
     public void setNowPage(int nowPage) {
-        if (nowPage > getPageCount() && getPageCount() != 0) {
-            this.nowPage = getPageCount();
-        } else if (nowPage < 0) {
-            this.nowPage = 0;
+        if (nowPage > pageCount && pageCount != 0) {
+            this.nowPage = pageCount;
+        } else if (nowPage < 1) {
+            this.nowPage = 1;
         } else {
             this.nowPage = nowPage;
         }
     }
 
-    //总页码
     public int getPageCount() {
         return pageCount;
     }
@@ -90,7 +49,6 @@ public class PageVO {
         this.pageCount = pageCount;
     }
 
-    //项目总长度
     public int getListSize() {
         return listSize;
     }
@@ -99,21 +57,13 @@ public class PageVO {
         this.listSize = listSize;
     }
 
-    /**
-     * 第一页0-9 ,第二页10-19
-     *
-     * @return
-     */
     public int getBegin() {
-        begin = (getNowPage() - 1) * getPageSize();
-        return begin;
+        return (nowPage - 1) * pageSize;
     }
 
     public int getEnd() {
-        end = getBegin() + getPageSize();
-        if (end > listSize)
-            end = listSize;
-        return end;
+        int end = getBegin() + pageSize;
+        return Math.min(end, listSize);
     }
 
     public int getPageSize() {
@@ -122,21 +72,15 @@ public class PageVO {
 
     public void setPageSize(int pageSize) {
         this.pageSize = pageSize;
-        reCaculate();
+        recalculate();
     }
 
     public int getBeginPage() {
-        if (getNowPage() - 4 > 0)
-            return getNowPage() - 4;
-        else
-            return 1;
+        return Math.max(nowPage - PAGE_WINDOW_OFFSET, 1);
     }
 
     public int getEndPage() {
-        if (getBeginPage() + 9 > getPageCount())
-            return getPageCount();
-        else
-            return getBeginPage() + 9;
+        return Math.min(getBeginPage() + DEFAULT_PAGE_WINDOW, pageCount);
     }
 
     @Override

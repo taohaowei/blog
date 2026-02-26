@@ -9,8 +9,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.io.*;
-import java.text.SimpleDateFormat;
-import java.util.Calendar;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.List;
 
@@ -28,17 +31,16 @@ public class BlogService {
     @Autowired
     private RedisHelper redisHelper;
 
-    private final SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
+    private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     public Long insert(BlogDO blogDO, String contextFilePath) {
         //从blog.html中获取博客内容
         String context = fileToString(contextFilePath);
         //设置博客内容属性
         blogDO.setContext(context);
-        logger.debug("insert()方法：blogDO = " + blogDO);
-        //从jedis中获取当前最大博客id，并设置博客id
+        logger.debug("insert()方法：blogDO = {}", blogDO);
         Long blogId = redisHelper.blogId(1);
-        logger.debug("insert()： blogId= " + blogId);
+        logger.debug("insert()：blogId = {}", blogId);
         blogDO.setId(blogId);
         //设置博客其他属性
         blogDO.setCreateTime(new Date());
@@ -79,45 +81,47 @@ public class BlogService {
     }
 
     private String fileToString(String filePath) {
-        StringBuffer sb = new StringBuffer();
+        StringBuilder sb = new StringBuilder();
 
         File file = new File(filePath);
         if (!file.exists()) {
             logger.error("fileToString()方法：内容文件不存在");
             return "";
         }
-        Date date = new Date(file.lastModified());
-        logger.debug("fileToString()方法：filePath = " + filePath);
-        logger.debug("fileToString()方法：date = " + sdf.format(date));
 
-        Calendar calendar = Calendar.getInstance();
-        calendar.set(Calendar.DATE, calendar.get(Calendar.DATE) - 1);
-        logger.debug("fileToString()方法：calendar.getTime() = " + sdf.format(calendar.getTime()));
+        LocalDateTime fileModifiedTime = Instant.ofEpochMilli(file.lastModified())
+                .atZone(ZoneId.systemDefault()).toLocalDateTime();
+        LocalDateTime yesterday = LocalDateTime.now().minus(1, ChronoUnit.DAYS);
 
-        if (calendar.getTime().after(date))//如果文件最后更新时间在昨天之前，报错
-        {
+        logger.debug("fileToString()方法：filePath = {}", filePath);
+        logger.debug("fileToString()方法：fileModifiedTime = {}", DATE_TIME_FORMATTER.format(fileModifiedTime));
+        logger.debug("fileToString()方法：yesterday = {}", DATE_TIME_FORMATTER.format(yesterday));
+
+        if (yesterday.isAfter(fileModifiedTime)) {
             logger.error("fileToString()方法：内容文件过旧");
             return "";
         }
 
-        try {
-            BufferedReader br = new BufferedReader(new FileReader(file));
+        try (BufferedReader br = new BufferedReader(new FileReader(file))) {
             String src;
             while ((src = br.readLine()) != null) {
                 sb.append(src);
             }
         } catch (FileNotFoundException e) {
-            logger.error("fileToString()方法：内容文件不存在");
-            e.printStackTrace();
+            logger.error("fileToString()方法：内容文件不存在", e);
             return "";
         } catch (IOException e) {
-            logger.error("fileToString()方法：读取过程出错");
-            e.printStackTrace();
+            logger.error("fileToString()方法：读取过程出错", e);
             return "";
         }
 
-        String context = sb.substring(sb.indexOf("<body>"), sb.indexOf("</body>"));
+        int bodyStart = sb.indexOf("<body>");
+        int bodyEnd = sb.indexOf("</body>");
+        if (bodyStart == -1 || bodyEnd == -1) {
+            logger.error("fileToString()方法：内容文件格式错误，缺少 <body> 标签");
+            return "";
+        }
 
-        return context;
+        return sb.substring(bodyStart, bodyEnd);
     }
 }

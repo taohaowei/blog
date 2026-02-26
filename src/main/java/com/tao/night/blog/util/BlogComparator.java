@@ -11,6 +11,6 @@ public class BlogComparator implements Comparator<BlogDO> {
 
     @Override
     public int compare(BlogDO o1, BlogDO o2) {
-        return (int)(o2.getId() - o1.getId());
+        return Long.compare(o2.getId(), o1.getId());
     }
 }

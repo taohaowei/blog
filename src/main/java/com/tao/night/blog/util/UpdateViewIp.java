@@ -1,55 +1,46 @@
 package com.tao.night.blog.util;
 
-import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
-import java.net.MalformedURLException;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 
 /**
  * Created by 14978 on 2017/9/5.
  */
-
 public class UpdateViewIp {
 
-//    public static void main(String[] args) {
-//        ClassPathXmlApplicationContext context = new ClassPathXmlApplicationContext("applicationCOntext.xml");
-//        ViewLogDAO viewLogDAO = (ViewLogDAO) context.getBean("viewLogDAO");
-//        ArrayList<ViewLogDO> needBeUpdateIp = viewLogDAO.findNeedBeUpdateIp();
-//        for (ViewLogDO viewLog : needBeUpdateIp) {
-//            System.out.println(viewLog);
-//            viewLog.setIpMsg(GetJsonByIp(viewLog.getIpAddress()));
-//            viewLogDAO.updateIpMsg(viewLog);
-//        }
-//    }
+    private static final Logger logger = LoggerFactory.getLogger(UpdateViewIp.class);
+    private static final String API_KEY = System.getProperty("juhe.api.key", "e7caf7e63c9af0196b10de9344cbcebe");
+    private static final String API_URL_TEMPLATE = "http://apis.juhe.cn/ip/ip2addr?ip=%s&dtype=&key=%s";
 
-    /**
-     * 获取json数据
-     */
-    public static String GetJsonByIp(String ip) {
-        String urlAdre = "http://apis.juhe.cn/ip/ip2addr?ip=" + ip + "&dtype=&key=e7caf7e63c9af0196b10de9344cbcebe";
+    public static String getJsonByIp(String ip) {
+        String apiUrl = String.format(API_URL_TEMPLATE, ip, API_KEY);
         try {
-            URL url = new URL(urlAdre);
+            URL url = new URL(apiUrl);
             HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-            BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream()));
-            StringBuffer sb = new StringBuffer();
-            String src = null;
-            while ((src = br.readLine()) != null) {
-                sb.append(src);
+            try (BufferedReader br = new BufferedReader(
+                    new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+                StringBuilder sb = new StringBuilder();
+                String line;
+                while ((line = br.readLine()) != null) {
+                    sb.append(line);
+                }
+                logger.debug("IP 查询响应: {}", sb);
+                JSONObject result = JSONObject.parseObject(sb.toString());
+                return result.getString("result");
+            } finally {
+                conn.disconnect();
             }
-            System.out.println(sb);
-            JSONObject objects = JSONArray.parseObject(sb.toString());
-            urlAdre = objects.get("result").toString();
-        } catch (MalformedURLException e) {
-            e.printStackTrace();
         } catch (IOException e) {
-            e.printStackTrace();
+            logger.error("IP 地理位置查询失败, ip={}", ip, e);
+            return "";
         }
-        return urlAdre;
     }
-
 }

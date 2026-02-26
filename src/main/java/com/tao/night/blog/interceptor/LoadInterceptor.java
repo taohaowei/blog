@@ -23,19 +23,16 @@ import java.util.StringJoiner;
 public class LoadInterceptor implements HandlerInterceptor {
 
     private static final Logger logger = LoggerFactory.getLogger("access");
+    private static final String ATTR_BEGIN_TIME = "interceptor_beginTime";
+    private static final String ATTR_VIEW_LOG = "interceptor_viewLog";
 
     @Autowired
     private ViewLogAdapter viewLogAdapter;
 
-    private long beginTime;
-    private ViewLogDO viewLogDO;
-
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
-        // 设置默认访客标识
         request.setAttribute("visiter", 0);
 
-        // 根据 IP 查找访问记录
         ViewLogDO existingLog = viewLogAdapter.findViewLogByIp(request.getRemoteAddr());
         if (existingLog != null) {
             request.setAttribute("visiter", 1);
@@ -43,8 +40,7 @@ public class LoadInterceptor implements HandlerInterceptor {
             existingLog = new ViewLogDO();
         }
 
-        // 构造新的访问日志对象
-        viewLogDO = new ViewLogDO(
+        ViewLogDO viewLogDO = new ViewLogDO(
                 request.getRemoteAddr(),
                 request.getRequestURI(),
                 getUrlParams(request.getParameterMap()),
@@ -53,9 +49,9 @@ public class LoadInterceptor implements HandlerInterceptor {
                 Optional.ofNullable(existingLog.getVisitor()).orElse(0) + 1
         );
 
-        beginTime = System.currentTimeMillis();
+        request.setAttribute(ATTR_BEGIN_TIME, System.currentTimeMillis());
+        request.setAttribute(ATTR_VIEW_LOG, viewLogDO);
 
-        // 记录请求参数日志
         if (logger.isDebugEnabled()) {
             logger.debug("Request URI: {} Params: {}", request.getRequestURI(), getUrlParams(request.getParameterMap()));
         }
@@ -65,21 +61,21 @@ public class LoadInterceptor implements HandlerInterceptor {
 
     @Override
     public void postHandle(HttpServletRequest request, HttpServletResponse response, Object handler, ModelAndView modelAndView) throws Exception {
-        long spendTime = System.currentTimeMillis() - beginTime;
+        Long beginTime = (Long) request.getAttribute(ATTR_BEGIN_TIME);
+        ViewLogDO viewLogDO = (ViewLogDO) request.getAttribute(ATTR_VIEW_LOG);
+        if (beginTime == null || viewLogDO == null) {
+            return;
+        }
 
-        // 设置耗时并保存日志
+        long spendTime = System.currentTimeMillis() - beginTime;
         viewLogDO.setSpendTime(spendTime);
         viewLogAdapter.insertViewLog(viewLogDO);
     }
 
     @Override
     public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex) throws Exception {
-        // 可以在这里处理清理逻辑（如果有）
     }
 
-    /**
-     * 将请求参数转换为字符串格式
-     */
     private String getUrlParams(Map<String, String[]> parameterMap) {
         StringJoiner params = new StringJoiner(",", "{", "}");
         parameterMap.forEach((key, values) -> {
